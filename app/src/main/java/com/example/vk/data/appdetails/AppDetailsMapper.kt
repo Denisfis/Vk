@@ -17,4 +17,16 @@ class AppDetailsMapper @Inject constructor() {
         screenshotUrls = dto.screenshots.orEmpty(),
         description = dto.description,
     )
+
+    fun toDto(details: AppDetails): AppDetailsDto = AppDetailsDto(
+        id = details.id,
+        name = details.name,
+        developer = details.developer,
+        category = details.category.name,
+        ageRating = details.ageRating,
+        size = details.sizeMb.toDouble(),
+        iconUrl = details.iconUrl,
+        screenshots = details.screenshotUrls,
+        description = details.description,
+    )
 }
