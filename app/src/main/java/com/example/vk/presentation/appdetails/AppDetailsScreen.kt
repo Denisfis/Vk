@@ -18,9 +18,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -63,6 +68,7 @@ fun AppDetailsScreen(
         onBackClick = onBackClick,
         onRetryClick = viewModel::onRetryClick,
         onInstallClick = viewModel::onInstallClick,
+        onWishlistClick = viewModel::toggleWishlist,
         modifier = modifier,
     )
 }
@@ -73,13 +79,21 @@ private fun AppDetailsContent(
     onBackClick: () -> Unit,
     onRetryClick: () -> Unit,
     onInstallClick: () -> Unit,
+    onWishlistClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val title = (state as? AppDetailsState.Content)?.details?.name
-        ?: stringResource(R.string.app_details_title)
+    val content = state as? AppDetailsState.Content
+    val title = content?.details?.name ?: stringResource(R.string.app_details_title)
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        topBar = { AppDetailsToolbar(title = title, onBackClick = onBackClick) },
+        topBar = {
+            AppDetailsToolbar(
+                title = title,
+                isInWishlist = content?.details?.isInWishlist,
+                onBackClick = onBackClick,
+                onWishlistClick = onWishlistClick,
+            )
+        },
     ) { innerPadding ->
         val centeredModifier = Modifier
             .fillMaxSize()
@@ -121,7 +135,12 @@ private fun AppDetailsError(onRetryClick: () -> Unit, modifier: Modifier = Modif
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AppDetailsToolbar(title: String, onBackClick: () -> Unit) {
+private fun AppDetailsToolbar(
+    title: String,
+    isInWishlist: Boolean?,
+    onBackClick: () -> Unit,
+    onWishlistClick: () -> Unit,
+) {
     TopAppBar(
         title = { Text(text = title, maxLines = 1) },
         navigationIcon = {
@@ -130,6 +149,23 @@ private fun AppDetailsToolbar(title: String, onBackClick: () -> Unit) {
                     text = stringResource(R.string.app_details_back),
                     color = MaterialTheme.colorScheme.onPrimary,
                 )
+            }
+        },
+        actions = {
+            if (isInWishlist != null) {
+                IconButton(onClick = onWishlistClick) {
+                    Icon(
+                        imageVector = if (isInWishlist) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = stringResource(
+                            if (isInWishlist) {
+                                R.string.app_details_remove_from_wishlist
+                            } else {
+                                R.string.app_details_add_to_wishlist
+                            },
+                        ),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
