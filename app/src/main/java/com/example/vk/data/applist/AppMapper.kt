@@ -12,4 +12,12 @@ class AppMapper @Inject constructor() {
         category = dto.category.toCategory(),
         iconUrl = dto.iconUrl,
     )
+
+    fun toDto(app: AppSummary): AppDto = AppDto(
+        id = app.id,
+        name = app.name,
+        description = app.description,
+        category = app.category.name,
+        iconUrl = app.iconUrl,
+    )
 }
