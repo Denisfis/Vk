@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,6 +54,7 @@ import com.example.vk.presentation.theme.VKTheme
 
 @Composable
 fun AppListScreen(
+    onAppClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AppListViewModel = hiltViewModel(),
 ) {
@@ -75,6 +75,9 @@ fun AppListScreen(
         snackbarHostState = snackbarHostState,
         onToolbarClick = viewModel::onToolbarClick,
         onRetryClick = viewModel::onRetryClick,
+        onAppClick = onAppClick,
+        onLoadRatingsSequentially = viewModel::onLoadRatingsSequentially,
+        onLoadRatingsInParallel = viewModel::onLoadRatingsInParallel,
         modifier = modifier,
     )
 }
@@ -85,6 +88,9 @@ private fun AppListContent(
     snackbarHostState: SnackbarHostState,
     onToolbarClick: () -> Unit,
     onRetryClick: () -> Unit,
+    onAppClick: (String) -> Unit,
+    onLoadRatingsSequentially: () -> Unit,
+    onLoadRatingsInParallel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -102,7 +108,25 @@ private fun AppListContent(
 
             state.isError -> AppListError(onRetryClick = onRetryClick, modifier = centeredModifier)
 
-            else -> AppList(apps = state.apps, contentPadding = innerPadding)
+            else -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                RatingsBar(
+                    ratingsLoading = state.ratingsLoading,
+                    sequentialTiming = state.sequentialTiming,
+                    parallelTiming = state.parallelTiming,
+                    onSequentialClick = onLoadRatingsSequentially,
+                    onParallelClick = onLoadRatingsInParallel,
+                )
+                AppList(
+                    apps = state.apps,
+                    ratings = state.ratings,
+                    onAppClick = onAppClick,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
@@ -162,13 +186,95 @@ private fun CurrentAppIcon(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AppList(apps: List<AppSummary>, contentPadding: PaddingValues) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = contentPadding,
+private fun RatingsBar(
+    ratingsLoading: RatingsMode?,
+    sequentialTiming: RatingTiming?,
+    parallelTiming: RatingTiming?,
+    onSequentialClick: () -> Unit,
+    onParallelClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Text(
+            text = stringResource(R.string.app_list_ratings_title),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = onSequentialClick,
+                enabled = ratingsLoading == null,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = stringResource(R.string.app_list_ratings_sequential),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                )
+            }
+            Button(
+                onClick = onParallelClick,
+                enabled = ratingsLoading == null,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = stringResource(R.string.app_list_ratings_parallel),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                )
+            }
+        }
+        if (ratingsLoading != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.app_list_ratings_loading),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        sequentialTiming?.let { timing ->
+            Text(
+                text = stringResource(
+                    R.string.app_list_ratings_result_sequential,
+                    timing.appCount,
+                    timing.millis,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        parallelTiming?.let { timing ->
+            Text(
+                text = stringResource(
+                    R.string.app_list_ratings_result_parallel,
+                    timing.appCount,
+                    timing.millis,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppList(
+    apps: List<AppSummary>,
+    ratings: Map<String, Float>,
+    onAppClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(modifier = modifier.fillMaxSize()) {
         items(items = apps, key = { it.id }) { app ->
-            AppListItem(app = app)
+            AppListItem(
+                app = app,
+                rating = ratings[app.id],
+                onClick = { onAppClick(app.id) },
+            )
             HorizontalDivider(
                 modifier = Modifier.padding(start = 88.dp),
                 color = MaterialTheme.colorScheme.outlineVariant,
@@ -178,10 +284,16 @@ private fun AppList(apps: List<AppSummary>, contentPadding: PaddingValues) {
 }
 
 @Composable
-private fun AppListItem(app: AppSummary, modifier: Modifier = Modifier) {
+private fun AppListItem(
+    app: AppSummary,
+    rating: Float?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -191,13 +303,24 @@ private fun AppListItem(app: AppSummary, modifier: Modifier = Modifier) {
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(
-                text = app.name,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = app.name,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (rating != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "★ ${"%.1f".format(rating)}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
             Text(
                 text = app.description,
                 style = MaterialTheme.typography.bodyMedium,
@@ -250,6 +373,9 @@ private fun AppListScreenPreview() {
             snackbarHostState = remember { SnackbarHostState() },
             onToolbarClick = {},
             onRetryClick = {},
+            onAppClick = {},
+            onLoadRatingsSequentially = {},
+            onLoadRatingsInParallel = {},
         )
     }
 }
