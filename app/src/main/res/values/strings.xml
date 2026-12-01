@@ -4,4 +4,20 @@
     <string name="app_list_toolbar_snackbar">Это каталог приложений VK</string>
     <string name="app_list_error">Не удалось загрузить каталог приложений. Проверьте подключение к интернету.</string>
     <string name="app_list_retry">Повторить</string>
+    <string name="app_list_ratings_title">Загрузка рейтингов</string>
+    <string name="app_list_ratings_sequential">Последовательно</string>
+    <string name="app_list_ratings_parallel">Параллельно</string>
+    <string name="app_list_ratings_loading">Загрузка рейтингов…</string>
+    <string name="app_list_ratings_result_sequential">Последовательно, %1$d приложений: %2$d мс</string>
+    <string name="app_list_ratings_result_parallel">Параллельно, %1$d приложений: %2$d мс</string>
+    <string name="app_details_back">Назад</string>
+    <string name="app_details_title">Приложение</string>
+    <string name="app_details_install">Установить</string>
+    <string name="app_details_cancel">Отменить</string>
+    <string name="app_details_installed">Установлено</string>
+    <string name="app_details_install_progress">Установка: %1$d%%</string>
+    <string name="app_details_error">Не удалось загрузить карточку приложения.</string>
+    <string name="app_details_retry">Повторить</string>
+    <string name="app_details_developer">%1$s</string>
+    <string name="app_details_meta">%1$s · %2$s МБ · %3$d+</string>
 </resources>
