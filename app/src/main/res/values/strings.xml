@@ -11,6 +11,8 @@
     <string name="app_list_ratings_result_sequential">Последовательно, %1$d приложений: %2$d мс</string>
     <string name="app_list_ratings_result_parallel">Параллельно, %1$d приложений: %2$d мс</string>
     <string name="app_details_back">Назад</string>
+    <string name="app_details_add_to_wishlist">Добавить в понравившиеся</string>
+    <string name="app_details_remove_from_wishlist">Убрать из понравившихся</string>
     <string name="app_details_title">Приложение</string>
     <string name="app_details_install">Установить</string>
     <string name="app_details_cancel">Отменить</string>

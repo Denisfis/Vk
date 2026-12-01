@@ -8,6 +8,9 @@ import com.example.vk.domain.applist.AppSummary
 import com.example.vk.domain.applist.Category
 import com.example.vk.domain.applist.GetAppListUseCase
 import com.example.vk.domain.applist.LoadAppRatingsUseCase
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -61,6 +64,23 @@ class DomainUseCaseTest {
 
         assertEquals(details, useCase("1"))
         assertEquals("1", repository.lastId)
+    }
+
+    @Test
+    fun observeAppDetails_returnsRepositoryFlow() = runBlocking {
+        val useCase = GetAppDetailsUseCase(FakeAppDetailsRepository(details))
+
+        assertEquals(details, useCase.observe("1").first())
+    }
+
+    @Test
+    fun toggleWishlist_delegatesToRepository() = runBlocking {
+        val repository = FakeAppDetailsRepository(details)
+        val useCase = GetAppDetailsUseCase(repository)
+
+        useCase.toggleWishlist("1")
+
+        assertEquals("1", repository.toggledId)
     }
 
     @Test
@@ -126,10 +146,17 @@ private class FakeAppDetailsRepository(
 ) : AppDetailsRepository {
 
     var lastId: String? = null
+    var toggledId: String? = null
 
     override suspend fun getAppDetails(id: String): AppDetails {
         lastId = id
         error?.let { throw it }
         return details
+    }
+
+    override fun observeAppDetails(id: String): Flow<AppDetails> = flowOf(details)
+
+    override suspend fun toggleWishlist(id: String) {
+        toggledId = id
     }
 }

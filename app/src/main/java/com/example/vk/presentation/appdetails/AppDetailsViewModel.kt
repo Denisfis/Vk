@@ -14,6 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -34,11 +35,19 @@ class AppDetailsViewModel @AssistedInject constructor(
     private var installJob: Job? = null
 
     init {
+        observeAppDetails()
         loadDetails()
     }
 
     fun onRetryClick() {
+        _state.value = AppDetailsState.Loading
         loadDetails()
+    }
+
+    fun toggleWishlist() {
+        viewModelScope.launch {
+            getAppDetails.toggleWishlist(appId)
+        }
     }
 
     fun onInstallClick() {
@@ -76,18 +85,38 @@ class AppDetailsViewModel @AssistedInject constructor(
         }
     }
 
+    private fun observeAppDetails() {
+        viewModelScope.launch {
+            getAppDetails.observe(appId)
+                .catch { error ->
+                    Log.e(TAG, "Подписка на карточку $appId оборвалась", error)
+                    _state.value = AppDetailsState.Error
+                }
+                .collect { appDetails ->
+                    _state.update { current ->
+                        AppDetailsState.Content(
+                            details = appDetails,
+                            installState = (current as? AppDetailsState.Content)?.installState
+                                ?: InstallState.NotInstalled,
+                        )
+                    }
+                }
+        }
+    }
+
     private fun loadDetails() {
-        _state.value = AppDetailsState.Loading
         viewModelScope.launch {
             Log.d(TAG, "Загрузка карточки $appId")
             try {
-                val details = getAppDetails(appId)
-                _state.value = AppDetailsState.Content(details)
+                // Стейт успеха придёт из Flow после записи в БД.
+                getAppDetails(appId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Не удалось загрузить карточку $appId", e)
-                _state.value = AppDetailsState.Error
+                if (_state.value !is AppDetailsState.Content) {
+                    _state.value = AppDetailsState.Error
+                }
             }
         }
     }

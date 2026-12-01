@@ -1,6 +1,9 @@
 package com.example.vk.data
 
+import com.example.vk.data.appdetails.AppDetailsDao
 import com.example.vk.data.appdetails.AppDetailsDto
+import com.example.vk.data.appdetails.AppDetailsEntity
+import com.example.vk.data.appdetails.AppDetailsEntityMapper
 import com.example.vk.data.appdetails.AppDetailsMapper
 import com.example.vk.data.appdetails.AppDetailsRepositoryImpl
 import com.example.vk.data.applist.AppDto
@@ -8,8 +11,14 @@ import com.example.vk.data.applist.AppListRepositoryImpl
 import com.example.vk.data.applist.AppMapper
 import com.example.vk.domain.applist.AppSummary
 import com.example.vk.domain.applist.Category
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -83,7 +92,7 @@ class AppRepositoriesTest {
                 ),
             ),
         )
-        val repository = AppDetailsRepositoryImpl(api, AppDetailsMapper())
+        val repository = detailsRepository(api)
 
         val details = repository.getAppDetails("1")
 
@@ -96,9 +105,8 @@ class AppRepositoriesTest {
 
     @Test
     fun getAppDetails_propagatesApiError() {
-        val repository = AppDetailsRepositoryImpl(
+        val repository = detailsRepository(
             FakeCatalogApi(detailsError = IllegalStateException("missing")),
-            AppDetailsMapper(),
         )
 
         assertThrows(IllegalStateException::class.java) {
@@ -136,5 +144,57 @@ class AppRepositoriesTest {
         assertTrue(repository.loadRatingsSequentially(emptyList()).isEmpty())
         assertTrue(repository.loadRatingsInParallel(emptyList()).isEmpty())
         assertTrue(api.ratingCalls.isEmpty())
+    }
+
+    @Test
+    fun toggleWishlist_isObservedAndSurvivesRefresh() = runBlocking {
+        val api = FakeCatalogApi(
+            details = mapOf(
+                "1" to AppDetailsDto(
+                    id = "1",
+                    name = "QuickNote",
+                    developer = "QuickSoft",
+                    category = "Производительность",
+                    ageRating = 3,
+                    size = 8.5,
+                    iconUrl = "https://icon/1",
+                    description = "Заметки",
+                ),
+            ),
+        )
+        val repository = detailsRepository(api)
+
+        repository.getAppDetails("1")
+        assertFalse(repository.observeAppDetails("1").first().isInWishlist)
+
+        repository.toggleWishlist("1")
+        assertTrue(repository.observeAppDetails("1").first().isInWishlist)
+
+        repository.getAppDetails("1")
+        assertTrue(repository.observeAppDetails("1").first().isInWishlist)
+    }
+
+    private fun detailsRepository(api: FakeCatalogApi) = AppDetailsRepositoryImpl(
+        api,
+        AppDetailsMapper(),
+        AppDetailsEntityMapper(),
+        FakeAppDetailsDao(),
+    )
+}
+
+private class FakeAppDetailsDao : AppDetailsDao {
+    private val rows = MutableStateFlow<Map<String, AppDetailsEntity>>(emptyMap())
+
+    override fun getAppDetails(id: String): Flow<AppDetailsEntity?> = rows.map { it[id] }
+
+    override suspend fun insert(entity: AppDetailsEntity) {
+        rows.update { it + (entity.id to entity) }
+    }
+
+    override suspend fun updateWishlistStatus(id: String, isInWishlist: Boolean) {
+        rows.update { current ->
+            val entity = current[id] ?: return@update current
+            current + (id to entity.copy(isInWishlist = isInWishlist))
+        }
     }
 }
